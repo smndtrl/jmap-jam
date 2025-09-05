@@ -21,6 +21,13 @@ import type {
   WithoutHeaders
 } from "./jmap-mail.ts";
 import type {
+  SieveScript,
+  SieveScriptFilterCondition,
+  SieveScriptSetArguments,
+  SieveScriptValidateArguments,
+  SieveScriptValidateResponse
+} from "./jmap-sieve.ts";
+import type {
   BlobCopyArguments,
   BlobCopyResponse,
   ChangesArguments,
@@ -133,6 +140,13 @@ export type Requests = {
   // Vacation Response ----------------------
   "VacationResponse/get": GetArguments<VacationResponse>;
   "VacationResponse/set": SetArguments<VacationResponseCreate>;
+  // Sieve Script --------------------------
+  "SieveScript/get": GetArguments<SieveScript>;
+  "SieveScript/changes": ChangesArguments;
+  "SieveScript/query": QueryArguments<SieveScript, SieveScriptFilterCondition>;
+  "SieveScript/queryChanges": QueryChangesArguments<SieveScript, SieveScriptFilterCondition>;
+  "SieveScript/set": SieveScriptSetArguments;
+  "SieveScript/validate": SieveScriptValidateArguments;
 };
 
 export type Methods = keyof Requests;
@@ -203,6 +217,13 @@ export type Responses<A> = HasAllKeysOfRelated<
     // Vacation Response ----------------------
     "VacationResponse/get": GetResponse<VacationResponse, A>;
     "VacationResponse/set": SetResponse<VacationResponse, A>;
+    // Sieve Script --------------------------
+    "SieveScript/get": GetResponse<SieveScript, A>;
+    "SieveScript/changes": ChangesResponse;
+    "SieveScript/query": QueryResponse;
+    "SieveScript/queryChanges": QueryChangesResponse;
+    "SieveScript/set": SetResponse<SieveScript, A>;
+    "SieveScript/validate": SieveScriptValidateResponse;
   }
 >;
 
