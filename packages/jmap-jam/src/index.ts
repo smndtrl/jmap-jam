@@ -30,3 +30,23 @@ export type {
   SieveScriptContent
 } from "./types/jmap-sieve.ts";
 export type * as JMAPSieve from "./types/jmap-sieve.ts";
+
+// JMAP Blob
+export type {
+  Blob,
+  BlobCapabilities,
+  BlobGetArguments,
+  BlobGetResponse,
+  BlobLookupArguments,
+  BlobLookupResponse,
+  BlobLookupResult,
+  BlobUploadArguments,
+  BlobUploadResponse,
+  BlobUploadSetError,
+  BlobUploadSetErrorType,
+  BlobErrorType,
+  DataSourceObject,
+  DataSourceBlobId,
+  DataSourceData
+} from "./types/jmap-blob.ts";
+export type * as JMAPBlob from "./types/jmap-blob.ts";

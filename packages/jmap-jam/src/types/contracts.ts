@@ -28,6 +28,14 @@ import type {
   SieveScriptValidateResponse
 } from "./jmap-sieve.ts";
 import type {
+  BlobGetArguments,
+  BlobGetResponse,
+  BlobLookupArguments,
+  BlobLookupResponse,
+  BlobUploadArguments,
+  BlobUploadResponse
+} from "./jmap-blob.ts";
+import type {
   BlobCopyArguments,
   BlobCopyResponse,
   ChangesArguments,
@@ -58,6 +66,9 @@ export type Requests = {
   "Core/echo": Record<string, any>;
   // Blob -----------------------------------
   "Blob/copy": BlobCopyArguments;
+  "Blob/upload": BlobUploadArguments;
+  "Blob/get": BlobGetArguments;
+  "Blob/lookup": BlobLookupArguments;
   // Push Subscription ----------------------
   "PushSubscription/get": Omit<GetArguments<PushSubscription>, "accountId">;
   "PushSubscription/set": Omit<
@@ -158,6 +169,9 @@ export type Responses<A> = HasAllKeysOfRelated<
     "Core/echo": A;
     // Blob -----------------------------------
     "Blob/copy": BlobCopyResponse;
+    "Blob/upload": BlobUploadResponse;
+    "Blob/get": BlobGetResponse;
+    "Blob/lookup": BlobLookupResponse;
     // Push Subscription ----------------------
     "PushSubscription/get": Omit<
       GetResponse<PushSubscription, A>,

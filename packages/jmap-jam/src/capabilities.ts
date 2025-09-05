@@ -13,7 +13,9 @@ export const knownCapabilities = {
   EmailSubmission: "urn:ietf:params:jmap:submission",
   VacationResponse: "urn:ietf:params:jmap:vacationresponse",
   // JMAP Sieve
-  SieveScript: "urn:ietf:params:jmap:sieve"
+  SieveScript: "urn:ietf:params:jmap:sieve",
+  // RFC9404
+  Blob: "urn:ietf:params:jmap:blob"
 };
 
 /**
