@@ -15,6 +15,7 @@ import {
   knownCapabilities
 } from "./capabilities.ts";
 import type {
+  DefaultRequests,
   GetArgs,
   GetResponseData,
   LocalInvocation,
@@ -64,7 +65,11 @@ export type ClientConfig = {
   customCapabilities?: Record<string, string>;
 };
 
-export class JamClient<Config extends ClientConfig = ClientConfig> {
+export class JamClient<
+  R extends DefaultRequests = DefaultRequests,
+  CustomResp extends Record<string, unknown> = Record<string, never>,
+  Config extends ClientConfig = ClientConfig,
+> {
   /**
    * Headers to send with every request
    */
@@ -109,11 +114,11 @@ export class JamClient<Config extends ClientConfig = ClientConfig> {
    */
   // oxlint-disable-next-line max-lines-per-function
   async request<
-    Method extends Methods,
-    Args extends GetArgs<Method, Args>,
-    Data extends GetResponseData<Method, Args>
+    Method extends Methods<R>,
+    Args extends GetArgs<R, Method, Args>,
+    Data extends GetResponseData<R, CustomResp, Method, Args>,
   >(
-    [method, args]: LocalInvocation<Method, Args>,
+    [method, args]: LocalInvocation<R, Method, Args>,
     options?: RequestOptions
   ): Promise<[Data, Meta]> {
     const {
@@ -123,13 +128,13 @@ export class JamClient<Config extends ClientConfig = ClientConfig> {
     } = options ?? {};
 
     // Assemble method call
-    const invocation: Invocation<Args> = [method, args, "r1"];
+    const invocation: Invocation<Args> = [method as string, args, "r1"];
 
     // Build request
     const body: JMAPRequest<[Invocation<Args>]> = {
       using: [
         ...getCapabilitiesForMethodCalls({
-          methodNames: [method],
+          methodNames: [method as string],
           availableCapabilities: this.capabilities
         }),
         ...using
@@ -188,8 +193,8 @@ export class JamClient<Config extends ClientConfig = ClientConfig> {
 
   // oxlint-disable-next-line max-lines-per-function
   async requestMany<
-    DraftsFn extends (b: DraftsProxy) => { [id: string]: InvocationDraft },
-    Returning extends ReturnType<DraftsFn>
+    DraftsFn extends (b: DraftsProxy<R>) => { [id: string]: InvocationDraft },
+    Returning extends ReturnType<DraftsFn>,
   >(
     draftsFn: DraftsFn,
     options: RequestOptions = {}
@@ -197,9 +202,14 @@ export class JamClient<Config extends ClientConfig = ClientConfig> {
     [
       {
         [MethodId in keyof Returning]: Returning[MethodId] extends InvocationDraft<
-          infer Inv extends [Methods, WithRefValues<Record<string, any>>]
+          infer Inv extends [Methods<R>, WithRefValues<Record<string, unknown>>]
         >
-          ? GetResponseData<Inv[0], WithoutRefValues<Inv[1]>>
+          ? GetResponseData<
+              R,
+              CustomResp,
+              Inv[0],
+              WithoutRefValues<Inv[1]>
+            >
           : never;
       },
       Meta
@@ -208,13 +218,15 @@ export class JamClient<Config extends ClientConfig = ClientConfig> {
     // Extract options
     const { using = [], fetchInit, createdIds: createdIdsInput } = options;
 
-    const { methodCalls, methodNames } = buildRequestsFromDrafts(draftsFn);
+    const { methodCalls, methodNames } = buildRequestsFromDrafts<R>(
+      draftsFn as unknown as (p: DraftsProxy<R>) => ReturnType<DraftsFn>
+    );
 
     // Build request
     const body: JMAPRequest = {
       using: [
         ...getCapabilitiesForMethodCalls({
-          methodNames,
+          methodNames: new Set([...methodNames].map((m) => String(m))),
           availableCapabilities: this.capabilities
         }),
         ...using
@@ -406,22 +418,23 @@ export class JamClient<Config extends ClientConfig = ClientConfig> {
    * });
    * ```
    */
-  get api(): ProxyAPI {
-    return new Proxy<ProxyAPI>({} as ProxyAPI, {
-      get: (_, entity: string) =>
+  get api(): ProxyAPI<R, CustomResp> {
+    return new Proxy({}, {
+            get: (_: unknown, entity: string) =>
         new Proxy(
           {},
           {
-            get: (__, operation: string) => {
-              return (args: any, options?: RequestOptions) => {
-                const method = `${entity}/${operation}` as Methods;
+            get: (__: unknown, operation: string) => {
+              return (args: unknown, options?: RequestOptions) => {
+                const method = `${entity}/${operation}` as Methods<R>;
 
-                return this.request([method, args], options);
+                // Proxy cannot know args type; request validates at runtime
+                return this.request([method, args] as never, options);
               };
-            }
+            },
           }
         )
-    });
+    }) as ProxyAPI<R, CustomResp>;
   }
 
   static isProblemDetails(value: unknown): value is ProblemDetails {

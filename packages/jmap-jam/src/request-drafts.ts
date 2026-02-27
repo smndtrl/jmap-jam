@@ -3,7 +3,7 @@ import type {
   Invocation,
   ResultReference
 } from "jmap-rfc-types";
-import type { LocalInvocation, Methods, Requests } from "./contracts.ts";
+import type { DefaultRequests, Methods } from "./contracts.ts";
 import type { ExcludeValue, IncludeValue } from "./helpers.ts";
 
 /**
@@ -73,17 +73,17 @@ export class InvocationDraft<I = unknown> {
     const invocationToId = new Map<unknown, string>();
 
     const methodCalls = Object.entries(drafts).map(([id, draft]) => {
-      const [method, inputArgs] = draft.#invocation as LocalInvocation<
-        any,
-        any
-      >;
+      const [method, inputArgs] = draft.#invocation as [
+        string,
+        Record<string, unknown>,
+      ];
 
       invocationToId.set(draft.#invocation, id);
       methodNames.add(method);
 
       // Transform partial refs into full refs
       const args = Object.fromEntries(
-        Object.entries(inputArgs).map(([key, value]) => {
+        Object.entries(inputArgs as Record<string, unknown>).map(([key, value]) => {
           if (InvocationDraft.isRef<any>(value)) {
             const { invocation, path } = value[r];
 
@@ -109,16 +109,16 @@ export class InvocationDraft<I = unknown> {
   }
 }
 
-export type DraftsProxy = {
-  [Entity in keyof Requests as Entity extends `${infer EntityName}/${string}`
+/** Drafts proxy for extended contract R. Use with buildRequestsFromDrafts<R>(). */
+export type DraftsProxy<R extends Record<string, unknown> = DefaultRequests> = {
+  [Entity in keyof R as Entity extends `${infer EntityName}/${string}`
     ? EntityName
     : never]: {
-    [Method in Entity as Method extends `${string}/${infer MethodName}`
-      ? MethodName
-      : never]: <
-      Args extends {
-        [T in keyof Requests[Method]]: Requests[Method][T] | Ref;
-      }
+    [Method in Extract<
+      keyof R,
+      `${Entity extends `${infer E}/${string}` ? E : never}/${string}`
+    > as Method extends `${string}/${infer MethodName}` ? MethodName : never]: <
+      Args extends { [K in keyof R[Method]]: R[Method][K] | Ref },
     >(
       args: Args
     ) => InvocationDraft<[Method, Args]>;
@@ -126,29 +126,33 @@ export type DraftsProxy = {
 };
 
 export function buildRequestsFromDrafts<
-  R extends Record<string, InvocationDraft>
->(draftsFn: (p: DraftsProxy) => R) {
-  // Create a proxy to intercept {entity}.{operation} calls
-  const draftsProxy = new Proxy({} as DraftsProxy, {
-    get: (_, entity: string) =>
-      new Proxy(
-        {},
-        {
-          get: (__, operation: string) => {
-            return (args: unknown) => {
-              const method = `${entity}/${operation}` as Methods;
+  R extends Record<string, unknown> = DefaultRequests,
+  T extends Record<string, InvocationDraft> = Record<string, InvocationDraft>,
+>(draftsFn: (p: DraftsProxy<R>) => T): {
+  methodCalls: import("jmap-rfc-types").Invocation[];
+  methodNames: Set<string>;
+} {
+  // Create a proxy to intercept {entity}.{operation} calls (runtime accepts any method)
+  const draftsProxy = new Proxy(
+    {},
+    {
+      get: (_: unknown, entity: string) =>
+        new Proxy(
+          {},
+          {
+            get: (_: unknown, operation: string) => {
+              return (args: unknown) => {
+                const method = `${entity}/${operation}` as Methods<R>;
 
-              const invocation = [method, args] as LocalInvocation<
-                Methods,
-                any
-              >;
+                const invocation = [method, args] as never;
 
-              return new InvocationDraft(invocation);
-            };
+                return new InvocationDraft(invocation);
+              };
+            },
           }
-        }
-      )
-  });
+        ),
+    }
+  ) as DraftsProxy<R>;
 
   // Create invocation drafts
   const drafts = draftsFn(draftsProxy);
